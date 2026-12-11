@@ -11,6 +11,12 @@ jobs:
   test:
     timeout-minutes: 20
     runs-on: ubuntu-latest
+    # Pinned toolchain. The image ships the OS, Node and the Chromium build that
+    # match Playwright 1.66.0, so runner image updates (e.g. ubuntu-latest moving
+    # to a new Ubuntu release) cannot break this job. Bump the tag and the
+    # @playwright/test version together when you choose to upgrade.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
     - uses: actions/checkout@v4
       with:
@@ -24,9 +30,6 @@ jobs:
         token: ${{ secrets.APP_REPO_TOKEN }}
     - name: Restore testing repo SHA
       run: echo "GITHUB_SHA=$TESTING_SHA" >> $GITHUB_ENV
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
     - name: Cache app node_modules
       id: app-cache
       uses: actions/cache@v4
@@ -67,17 +70,6 @@ jobs:
       if: steps.test-cache.outputs.cache-hit != 'true'
       working-directory: ./testing
       run: npm ci
-    - name: Cache Playwright browsers
-      id: playwright-cache
-      uses: actions/cache@v4
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('testing/package-lock.json') }}
-        restore-keys: playwright-${{ runner.os }}-
-    - name: Install Playwright Browsers
-      if: steps.playwright-cache.outputs.cache-hit != 'true'
-      working-directory: ./testing
-      run: npx playwright install --with-deps chromium
     - name: Run Playwright tests
       working-directory: ./testing
       env:
